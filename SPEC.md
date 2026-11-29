@@ -213,6 +213,35 @@ A limit, and likewise a session, passes through four levels as its time is used:
 - A limit that is created or tightened so that a warning applies at once is warned
   about at once.
 
+### 3.8 Home screen widget
+
+So that the sender does not have to open the app to see whether an app still has time
+left, there is a home screen widget, "Time left".
+
+- It is **2 cells wide and 1 cell high** to begin with and can be resized.
+- It shows the **apps of the limits**, side by side, in the order of the limits, each
+  app once. Each app has its own icon, a small bar and the time it has left today
+  ("42m", "<1m", "0m"). An app that belongs to several limits shows the tightest one:
+  the higher level, then the least time left.
+- The bar and the text have the colour of the app's **level** (3.7): the theme's colour,
+  orange for the warning, dark orange for the last warning, the theme's error colour
+  when no time is left. An app without time left is also **greyed out**, so that this
+  is never told by colour alone. A screen reader says the level and what is left
+  ("Instagram: warning, 3m left", "TikTok: no time left today").
+- **Tapping an app opens it only while it has time left.** The time left is looked at
+  again at the moment of the tap, not taken from the widget. Without time left the app
+  is not opened, and a short message says so ("TikTok: no time left today"). The
+  widget does not block anything else: the app can still be opened from the launcher.
+- Tapping anywhere else on the widget opens Accountability-Buddy.
+- As many apps are shown as fit. A widget too low for the bar or the text leaves them
+  out; the icons stay.
+- Without limits the widget says "Set a limit to see it here"; without usage access it
+  says "Open the app to allow usage access".
+- The widget is redrawn whenever what it shows changes (a level or the minutes left of
+  an app). While the phone is in use that happens within seconds. While it is not in
+  use, nothing changes; Android also redraws it every 30 minutes.
+- Sessions (3.6) are not shown on the widget.
+
 ## 4. Buddy features
 
 ### 4.1 Notifications
@@ -476,6 +505,9 @@ full-screen page with a back arrow. Navigation is never more than two levels dee
   grouped by day, rename, stop supporting.
 - **Settings**: display name, permission status with a "Fix" button for anything
   missing, about.
+- **Home screen widget** "Time left" (3.8): the limited apps, each with its icon, a
+  bar and the time left, in the colours of the levels. Built with Jetpack Glance,
+  which follows the system's widget style and dynamic colours.
 
 ### 9.4 Principles
 
@@ -596,8 +628,8 @@ The README has the commands for each step.
 ### 11.4 Third-party dependencies
 
 - Established, maintained libraries are used instead of own implementations wherever
-  they fit: AndroidX, Compose, Room, WorkManager, Firebase, Google Play services, Tink,
-  ZXing.
+  they fit: AndroidX, Compose, Glance, Room, WorkManager, Firebase, Google Play
+  services, Tink, ZXing.
 - **No self-made cryptography.** Only Tink's primitives are used.
 - Each dependency must earn its place; a few lines of own code beat a large library
   used for one function.
@@ -657,3 +689,4 @@ None at the moment.
 | Warnings | At 80% (orange, silent) and 95% (dark orange, with sound), for limits and sessions. For the sender only; buddies are not told. |
 | When buddies hear of a reached limit | A waiting time of 20% of the limit's length later, with "still going" or the total. Always, also if the sender stopped at once. Same for sessions. |
 | Trying the app with one phone | A test buddy on the sender's own phone shows what a buddy would be told, as notifications starting with "Buddy:". |
+| Home screen widget | 2x1, the apps of the limits with time left and level; an app is opened from it only while it has time left. |

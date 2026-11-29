@@ -70,6 +70,9 @@ class TestApp : AccountabilityBuddyApp() {
 
     override fun scheduleBackgroundWork() = Unit
 
+    /** Widgets are drawn through the job scheduler, which the tests do not run. */
+    override fun keepWidgetsUpToDate() = Unit
+
     override fun onCreate() {
         super.onCreate()
         network.connect(address) { buddies.receive(it) }

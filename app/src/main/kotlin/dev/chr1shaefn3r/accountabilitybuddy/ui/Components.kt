@@ -204,16 +204,22 @@ fun levelColor(level: UsageLevel): Color {
     val dark = isSystemInDarkTheme()
     return when (level) {
         UsageLevel.NORMAL -> MaterialTheme.colorScheme.primary
-        UsageLevel.WARNING -> if (dark) Color(WARNING_ON_DARK) else Color(WARNING_ON_LIGHT)
-        UsageLevel.LAST_WARNING -> if (dark) Color(LAST_WARNING_ON_DARK) else Color(LAST_WARNING_ON_LIGHT)
+        UsageLevel.WARNING -> Color(if (dark) LevelColors.WARNING_ON_DARK else LevelColors.WARNING_ON_LIGHT)
+        UsageLevel.LAST_WARNING ->
+            Color(
+                if (dark) LevelColors.LAST_WARNING_ON_DARK else LevelColors.LAST_WARNING_ON_LIGHT,
+            )
         UsageLevel.REACHED -> MaterialTheme.colorScheme.error
     }
 }
 
-private const val WARNING_ON_LIGHT = 0xFFA84D00
-private const val WARNING_ON_DARK = 0xFFFFB74D
-private const val LAST_WARNING_ON_LIGHT = 0xFF9A3412
-private const val LAST_WARNING_ON_DARK = 0xFFFF8A50
+/** The fixed colours of the warnings, shared by the app and the widget. */
+object LevelColors {
+    const val WARNING_ON_LIGHT = 0xFFA84D00
+    const val WARNING_ON_DARK = 0xFFFFB74D
+    const val LAST_WARNING_ON_LIGHT = 0xFF9A3412
+    const val LAST_WARNING_ON_DARK = 0xFFFF8A50
+}
 
 /**
  * A progress bar for a time budget, in the colour of its level, with a small vertical

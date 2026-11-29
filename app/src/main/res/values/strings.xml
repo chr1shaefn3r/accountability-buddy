@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Accountability-Buddy</string>
+    <string name="widget_name">Time left</string>
+    <string name="widget_description">Your limited apps and the time they have left today. Opens an app only while it has time left.</string>
+    <string name="widget_no_limits">Set a limit to see it here</string>
+    <string name="widget_no_usage_access">Open the app to allow usage access</string>
 </resources>

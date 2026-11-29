@@ -5,5 +5,9 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
     </style>
+    <!-- For the step that opens an app from the widget: it shows nothing of its own. -->
+    <style name="Theme.AccountabilityBuddy.Invisible" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
     <color name="launcher_background">#2E5B7A</color>
 </resources>

@@ -1,6 +1,7 @@
 package dev.chr1shaefn3r.accountabilitybuddy.ui
 
 import dev.chr1shaefn3r.accountabilitybuddy.buddies.domain.BuddyMessage
+import dev.chr1shaefn3r.accountabilitybuddy.limits.application.AppQuota
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.Session
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageLevel
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageWarning
@@ -61,3 +62,25 @@ fun reportText(hit: BuddyMessage.LimitHit): String {
         else -> "${hit.limitName}: reached the $limit limit and stopped"
     }
 }
+
+/** The few characters under an app on the widget: the time it has left today. */
+fun quotaShortText(quota: AppQuota): String =
+    when {
+        !quota.canOpen -> "0m"
+        quota.left < Duration.ofMinutes(1) -> "<1m"
+        else -> quota.left.asText()
+    }
+
+/** What a screen reader says about an app on the widget. */
+fun quotaDescription(
+    label: String,
+    quota: AppQuota,
+): String =
+    when (quota.level) {
+        UsageLevel.REACHED -> "$label: no time left today"
+        UsageLevel.NORMAL -> "$label: ${leftText(quota.left)}"
+        else -> "$label: ${quota.level.asText().lowercase()}, ${leftText(quota.left)}"
+    }
+
+/** Why an app was not opened from the widget. */
+fun noTimeLeftText(label: String): String = "$label: no time left today"

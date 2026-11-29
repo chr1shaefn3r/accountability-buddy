@@ -45,6 +45,26 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.widget.OpenAppActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.AccountabilityBuddy.Invisible" />
+
+        <receiver
+            android:name=".ui.widget.QuotaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quota_widget_info" />
+        </receiver>
+
         <service
             android:name=".infrastructure.background.TrackingService"
             android:exported="false"

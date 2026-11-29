@@ -1,6 +1,7 @@
 package dev.chr1shaefn3r.accountabilitybuddy
 
 import android.app.Application
+import androidx.glance.appwidget.updateAll
 import androidx.room.Room
 import com.google.firebase.FirebaseApp
 import dev.chr1shaefn3r.accountabilitybuddy.application.BuddyReporter
@@ -31,11 +32,16 @@ import dev.chr1shaefn3r.accountabilitybuddy.infrastructure.persistence.Vault
 import dev.chr1shaefn3r.accountabilitybuddy.infrastructure.push.FcmAddressProvider
 import dev.chr1shaefn3r.accountabilitybuddy.infrastructure.push.HttpRelay
 import dev.chr1shaefn3r.accountabilitybuddy.infrastructure.usage.PhoneUsage
+import dev.chr1shaefn3r.accountabilitybuddy.limits.application.AppQuota
 import dev.chr1shaefn3r.accountabilitybuddy.limits.application.LimitsService
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.LimitRepository
+import dev.chr1shaefn3r.accountabilitybuddy.ui.widget.QuotaWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
@@ -98,6 +104,21 @@ open class AccountabilityBuddyApp : Application() {
     protected open fun createDatabase(): AppDatabase =
         Room.databaseBuilder(this, AppDatabase::class.java, "accountability-buddy.db").build()
 
+    /**
+     * Redraws the home screen widgets whenever what they show changes: the level or the
+     * minutes left of an app. Usage is looked at often while the phone is in use, so the
+     * widgets stay current then; when the phone is not used, there is nothing new to show.
+     */
+    protected open fun keepWidgetsUpToDate() {
+        background.launch {
+            limits.statuses
+                .filterNotNull()
+                .map { statuses -> AppQuota.of(statuses).map { Triple(it.app, it.level, it.left.toMinutes()) } }
+                .distinctUntilChanged()
+                .collect { QuotaWidget().updateAll(this@AccountabilityBuddyApp) }
+        }
+    }
+
     /** Starts the periodic work that runs without the app being open. */
     protected open fun scheduleBackgroundWork() = SilenceWorker.schedule(this)
 
@@ -141,6 +162,7 @@ open class AccountabilityBuddyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         scheduleBackgroundWork()
+        keepWidgetsUpToDate()
         wakeUp()
         announceAddress()
     }

@@ -1,6 +1,8 @@
 package dev.chr1shaefn3r.accountabilitybuddy.ui
 
 import dev.chr1shaefn3r.accountabilitybuddy.buddies.domain.BuddyMessage
+import dev.chr1shaefn3r.accountabilitybuddy.limits.application.AppQuota
+import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.AppId
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageLevel
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageWarning
 import java.time.Duration
@@ -127,5 +129,43 @@ class WordingTest {
             cardUsageText(Duration.ofSeconds(14 * 60 + 40), quarter, UsageLevel.LAST_WARNING),
         )
         assertEquals("20m of 15m", cardUsageText(Duration.ofMinutes(20), quarter, UsageLevel.REACHED))
+    }
+
+    @Test
+    fun `the widget shows in a few characters what an app has left`() {
+        fun quota(
+            level: UsageLevel,
+            left: Duration,
+        ) = AppQuota(AppId("a"), level, left, 0f)
+
+        assertEquals("12m", quotaShortText(quota(UsageLevel.NORMAL, Duration.ofMinutes(12))))
+        assertEquals("1h 5m", quotaShortText(quota(UsageLevel.NORMAL, Duration.ofMinutes(65))))
+        assertEquals("<1m", quotaShortText(quota(UsageLevel.LAST_WARNING, Duration.ofSeconds(40))))
+        assertEquals("0m", quotaShortText(quota(UsageLevel.REACHED, Duration.ZERO)))
+    }
+
+    @Test
+    fun `the widget tells a screen reader the level and what is left`() {
+        fun quota(
+            level: UsageLevel,
+            left: Duration,
+        ) = AppQuota(AppId("a"), level, left, 0f)
+
+        assertEquals(
+            "Instagram: 12m left",
+            quotaDescription("Instagram", quota(UsageLevel.NORMAL, Duration.ofMinutes(12))),
+        )
+        assertEquals(
+            "Instagram: warning, 3m left",
+            quotaDescription("Instagram", quota(UsageLevel.WARNING, Duration.ofMinutes(3))),
+        )
+        assertEquals(
+            "Instagram: last warning, less than 1m left",
+            quotaDescription("Instagram", quota(UsageLevel.LAST_WARNING, Duration.ofSeconds(30))),
+        )
+        assertEquals(
+            "Instagram: no time left today",
+            quotaDescription("Instagram", quota(UsageLevel.REACHED, Duration.ZERO)),
+        )
     }
 }
