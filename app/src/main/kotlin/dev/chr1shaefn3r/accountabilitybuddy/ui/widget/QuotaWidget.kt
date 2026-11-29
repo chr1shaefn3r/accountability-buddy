@@ -9,7 +9,6 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
@@ -40,6 +39,7 @@ import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
@@ -92,8 +92,8 @@ class QuotaWidget : GlanceAppWidget() {
     }
 
     companion object {
-        /** More apps than this never fit next to each other on a home screen. */
-        private const val MAX_APPS = 6
+        /** More apps than this never fit on a home screen widget. */
+        private const val MAX_APPS = 12
 
         suspend fun load(context: Context): WidgetContent {
             val app = context.applicationContext as AccountabilityBuddyApp
@@ -159,7 +159,7 @@ fun QuotaWidgetContent(content: WidgetContent) {
         when (content) {
             WidgetContent.NoLimits -> Message(context.getString(R.string.widget_no_limits))
             WidgetContent.NoUsageAccess -> Message(context.getString(R.string.widget_no_usage_access))
-            is WidgetContent.Apps -> AppsRow(content.apps)
+            is WidgetContent.Apps -> AppsGrid(content.apps)
         }
     }
 }
@@ -173,72 +173,68 @@ private fun Message(text: String) {
     )
 }
 
-private val ITEM_MIN_WIDTH = 32.dp
-private val BAR_HEIGHT = 4.dp
-private val TEXT_HEIGHT = 15.dp
-private val MIN_ICON = 20.dp
-private val MAX_ICON = 40.dp
-
-/** The apps side by side, as many as fit. The bar and the text are left out when the widget is too low for them. */
+/**
+ * The apps in a grid that follows the widget's size (see [WidgetGrid]): a larger widget
+ * gets larger icons or more apps. The last row is centred.
+ */
 @Composable
-private fun AppsRow(apps: List<WidgetApp>) {
-    val size = LocalSize.current
-    val fitting = ((size.width - 8.dp) / ITEM_MIN_WIDTH).toInt().coerceIn(1, apps.size)
-    val showBar = size.height >= 44.dp
-    val showText = size.height >= 56.dp
-    val itemWidth = (size.width - 8.dp) / fitting
-    val heightForIcon =
-        size.height - 8.dp - (if (showBar) BAR_HEIGHT + 3.dp else 0.dp) - (if (showText) TEXT_HEIGHT else 0.dp)
-    val iconSize = minOf(heightForIcon, itemWidth - 6.dp, MAX_ICON).coerceAtLeast(MIN_ICON)
-    Row(
+private fun AppsGrid(apps: List<WidgetApp>) {
+    val grid = WidgetGrid.plan(apps.size, LocalSize.current)
+    Column(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        apps.take(fitting).forEach { AppItem(it, iconSize, showBar, showText, GlanceModifier.defaultWeight()) }
+        apps.take(grid.shown).chunked(grid.columns).forEach { row ->
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().height(grid.cellHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                row.forEach { AppItem(it, grid) }
+            }
+        }
     }
 }
 
 @Composable
 private fun AppItem(
     app: WidgetApp,
-    iconSize: Dp,
-    showBar: Boolean,
-    showText: Boolean,
-    modifier: GlanceModifier,
+    grid: WidgetGrid,
 ) {
     val context = LocalContext.current
     val quota = app.quota
     val color = levelColor(quota.level)
     Column(
         modifier =
-            modifier.fillMaxHeight().clickable(
-                actionStartActivity(OpenAppActivity.intentFor(context, quota.app)),
-            ),
+            GlanceModifier
+                .width(grid.cellWidth)
+                .fillMaxHeight()
+                .clickable(actionStartActivity(OpenAppActivity.intentFor(context, quota.app))),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             provider = app.icon?.let(::ImageProvider) ?: ImageProvider(R.drawable.ic_limits),
             contentDescription = quotaDescription(app.label, quota),
-            modifier = GlanceModifier.size(iconSize),
+            modifier = GlanceModifier.size(grid.iconSize),
         )
-        if (showBar) {
+        if (grid.showBar) {
             Spacer(GlanceModifier.height(3.dp))
             LinearProgressIndicator(
                 progress = quota.usedShare,
-                modifier = GlanceModifier.width(iconSize + 4.dp).height(BAR_HEIGHT),
+                modifier = GlanceModifier.width(grid.iconSize + 4.dp).height(4.dp),
                 color = color,
                 backgroundColor = GlanceTheme.colors.surfaceVariant,
             )
         }
-        if (showText) {
+        if (grid.showText) {
             Text(
                 quotaShortText(quota),
                 style =
                     TextStyle(
                         color = if (quota.level == UsageLevel.NORMAL) GlanceTheme.colors.onSurface else color,
-                        fontSize = 11.sp,
+                        fontSize = if (grid.largeText) 13.sp else 11.sp,
                         fontWeight = if (quota.level == UsageLevel.NORMAL) FontWeight.Normal else FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     ),

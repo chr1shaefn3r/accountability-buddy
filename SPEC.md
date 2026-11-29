@@ -233,8 +233,14 @@ left, there is a home screen widget, "Time left".
   is not opened, and a short message says so ("TikTok: no time left today"). The
   widget does not block anything else: the app can still be opened from the launcher.
 - Tapping anywhere else on the widget opens Accountability-Buddy.
-- As many apps are shown as fit. A widget too low for the bar or the text leaves them
-  out; the icons stay.
+- The apps are laid out in a **grid that follows the widget's size**: in a 2x1 widget
+  three apps sit side by side; made larger, the widget gives them larger icons (2x2:
+  two rows, the last one centred) or shows more apps (2x2: up to six in two rows of
+  three). Up to twelve apps are shown.
+- What matters most is that all apps are shown, then that their minutes are, then that
+  the icons are large. A widget too small for the minutes or the bar leaves them out;
+  a widget too small for all apps shows as many as fit. Icons are at least 20dp and at
+  most 64dp.
 - Without limits the widget says "Set a limit to see it here"; without usage access it
   says "Open the app to allow usage access".
 - The widget is redrawn whenever what it shows changes (a level or the minutes left of

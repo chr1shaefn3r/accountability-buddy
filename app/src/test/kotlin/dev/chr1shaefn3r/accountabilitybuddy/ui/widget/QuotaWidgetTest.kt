@@ -102,7 +102,7 @@ class QuotaWidgetTest {
         }
 
     @Test
-    fun `a narrow widget shows as many apps as fit`() =
+    fun `a narrow widget stacks the apps rather than leave one out`() =
         runGlanceAppWidgetUnitTest {
             setContext(context)
             setAppWidgetSize(DpSize(72.dp, 70.dp))
@@ -110,7 +110,30 @@ class QuotaWidgetTest {
 
             onNode(hasContentDescriptionEqualTo("Browser: 42m left")).assertExists()
             onNode(hasContentDescriptionEqualTo("Instagram: warning, 5m left")).assertExists()
-            onNode(hasContentDescriptionEqualTo("Tiktok: no time left today")).assertDoesNotExist()
+            onNode(hasContentDescriptionEqualTo("Tiktok: no time left today")).assertExists()
+        }
+
+    @Test
+    fun `a tiny widget shows as many apps as fit`() =
+        runGlanceAppWidgetUnitTest {
+            setContext(context)
+            setAppWidgetSize(DpSize(48.dp, 48.dp))
+            provideComposable { QuotaWidgetContent(threeApps) }
+
+            onNode(hasContentDescriptionEqualTo("Browser: 42m left")).assertExists()
+            onNode(hasContentDescriptionEqualTo("Instagram: warning, 5m left")).assertDoesNotExist()
+        }
+
+    @Test
+    fun `a 2x2 widget shows all apps with their minutes`() =
+        runGlanceAppWidgetUnitTest {
+            setContext(context)
+            setAppWidgetSize(DpSize(130.dp, 150.dp))
+            provideComposable { QuotaWidgetContent(threeApps) }
+
+            onNode(hasTextEqualTo("42m")).assertExists()
+            onNode(hasTextEqualTo("5m")).assertExists()
+            onNode(hasTextEqualTo("0m")).assertExists()
         }
 
     @Test
