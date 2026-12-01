@@ -39,9 +39,9 @@ import dev.chr1shaefn3r.accountabilitybuddy.ui.widget.QuotaWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
@@ -106,15 +106,26 @@ open class AccountabilityBuddyApp : Application() {
 
     /**
      * Redraws the home screen widgets whenever what they show changes: the level or the
-     * minutes left of an app. Usage is looked at often while the phone is in use, so the
-     * widgets stay current then; when the phone is not used, there is nothing new to show.
+     * minutes left of an app, whether and how long a session can be started, and what a
+     * running session has left. Usage is looked at often while the phone is in use, so
+     * the widgets stay current then; when the phone is not used, there is nothing new.
      */
     protected open fun keepWidgetsUpToDate() {
         background.launch {
-            limits.statuses
-                .filterNotNull()
-                .map { statuses -> AppQuota.of(statuses).map { Triple(it.app, it.level, it.left.toMinutes()) } }
-                .distinctUntilChanged()
+            combine(
+                limits.statuses.filterNotNull(),
+                limits.sessionStatuses,
+                limits.sessionOffer,
+                preferences.defaultSessionLength,
+            ) { statuses, sessions, offer, defaultLength ->
+                val running = sessions.firstOrNull { it.session.isRunning }
+                listOf(
+                    AppQuota.of(statuses).map { Triple(it.app, it.level, it.left.toMinutes()) },
+                    offer,
+                    defaultLength,
+                    running?.let { it.level to (it.session.length - it.used).toMinutes() },
+                )
+            }.distinctUntilChanged()
                 .collect { QuotaWidget().updateAll(this@AccountabilityBuddyApp) }
         }
     }

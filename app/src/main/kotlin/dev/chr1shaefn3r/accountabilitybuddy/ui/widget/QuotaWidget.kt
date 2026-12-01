@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -26,6 +27,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -52,11 +54,17 @@ import androidx.glance.unit.ColorProvider
 import dev.chr1shaefn3r.accountabilitybuddy.AccountabilityBuddyApp
 import dev.chr1shaefn3r.accountabilitybuddy.MainActivity
 import dev.chr1shaefn3r.accountabilitybuddy.R
+import dev.chr1shaefn3r.accountabilitybuddy.infrastructure.background.SessionReceiver
 import dev.chr1shaefn3r.accountabilitybuddy.limits.application.AppQuota
+import dev.chr1shaefn3r.accountabilitybuddy.limits.application.SessionOffer
+import dev.chr1shaefn3r.accountabilitybuddy.limits.application.SessionStatus
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageLevel
 import dev.chr1shaefn3r.accountabilitybuddy.ui.LevelColors
 import dev.chr1shaefn3r.accountabilitybuddy.ui.quotaDescription
 import dev.chr1shaefn3r.accountabilitybuddy.ui.quotaShortText
+import dev.chr1shaefn3r.accountabilitybuddy.ui.sessionTileDescription
+import dev.chr1shaefn3r.accountabilitybuddy.ui.sessionTileText
+import java.time.Duration
 
 /** One app on the widget, with what is needed to draw it. */
 data class WidgetApp(
@@ -73,8 +81,16 @@ sealed interface WidgetContent {
 
     data class Apps(
         val apps: List<WidgetApp>,
+        val session: WidgetSession? = null,
     ) : WidgetContent
 }
+
+/** What the widget's session tile needs: whether a session can be started, of which length, or the running one. */
+data class WidgetSession(
+    val offer: SessionOffer,
+    val defaultLength: Duration,
+    val running: SessionStatus?,
+)
 
 /**
  * The home screen widget: the apps of the limits, each with the time it has left today.
@@ -103,7 +119,19 @@ class QuotaWidget : GlanceAppWidget() {
                 !app.phone.hasUsageAccess -> WidgetContent.NoUsageAccess
                 else ->
                     WidgetContent.Apps(
-                        quotas.take(MAX_APPS).map { WidgetApp(it, app.phone.label(it.app), iconOf(context, it)) },
+                        apps =
+                            quotas
+                                .take(
+                                    MAX_APPS,
+                                ).map { WidgetApp(it, app.phone.label(it.app), iconOf(context, it)) },
+                        session =
+                            WidgetSession(
+                                offer = app.limits.sessionOffer.value,
+                                defaultLength = app.preferences.defaultSessionLength.value,
+                                running =
+                                    app.limits.sessionStatuses.value
+                                        .firstOrNull { it.session.isRunning },
+                            ),
                     )
             }
         }
@@ -159,7 +187,7 @@ fun QuotaWidgetContent(content: WidgetContent) {
         when (content) {
             WidgetContent.NoLimits -> Message(context.getString(R.string.widget_no_limits))
             WidgetContent.NoUsageAccess -> Message(context.getString(R.string.widget_no_usage_access))
-            is WidgetContent.Apps -> AppsGrid(content.apps)
+            is WidgetContent.Apps -> AppsGrid(content.apps, content.session)
         }
     }
 }
@@ -175,23 +203,36 @@ private fun Message(text: String) {
 
 /**
  * The apps in a grid that follows the widget's size (see [WidgetGrid]): a larger widget
- * gets larger icons or more apps. The last row is centred.
+ * gets larger icons or more apps. A cell the apps do not need offers a session. The
+ * last row is centred.
  */
 @Composable
-private fun AppsGrid(apps: List<WidgetApp>) {
-    val grid = WidgetGrid.plan(apps.size, LocalSize.current)
+private fun AppsGrid(
+    apps: List<WidgetApp>,
+    session: WidgetSession?,
+) {
+    val grid = WidgetGrid.plan(apps.size, LocalSize.current, offerSession = session != null)
+    val cells: List<WidgetApp?> = apps.take(grid.shown) + if (grid.sessionTile) listOf(null) else emptyList()
     Column(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        apps.take(grid.shown).chunked(grid.columns).forEach { row ->
+        cells.chunked(grid.columns).forEach { row ->
             Row(
                 modifier = GlanceModifier.fillMaxWidth().height(grid.cellHeight),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                row.forEach { AppItem(it, grid) }
+                row.forEach { cell ->
+                    if (cell !=
+                        null
+                    ) {
+                        AppItem(cell, grid)
+                    } else if (session != null) {
+                        SessionItem(session, grid)
+                    }
+                }
             }
         }
     }
@@ -242,6 +283,73 @@ private fun AppItem(
         }
     }
 }
+
+/**
+ * The session tile: starts a session of the default length with one tap, or shows what a
+ * running session has left and opens the app, where it can be stopped.
+ */
+@Composable
+private fun SessionItem(
+    session: WidgetSession,
+    grid: WidgetGrid,
+) {
+    val context = LocalContext.current
+    val running = session.running.takeIf { session.offer == SessionOffer.ALREADY_RUNNING }
+    val canStart = session.offer == SessionOffer.AVAILABLE
+    val color =
+        when {
+            running != null -> levelColor(running.level)
+            canStart -> GlanceTheme.colors.primary
+            // Material's look of something switched off: the text colour at 38%.
+            else -> ColorProvider(day = Color(DISABLED_ON_LIGHT), night = Color(DISABLED_ON_DARK))
+        }
+    val action =
+        if (running != null) {
+            actionStartActivity<MainActivity>()
+        } else {
+            actionSendBroadcast(SessionReceiver.startDefaultIntent(context))
+        }
+    Column(
+        modifier = GlanceModifier.width(grid.cellWidth).fillMaxHeight().clickable(action),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            provider = ImageProvider(if (running != null) R.drawable.ic_limits else R.drawable.ic_session_start),
+            contentDescription = sessionTileDescription(session.offer, session.defaultLength, running),
+            modifier = GlanceModifier.size(grid.iconSize),
+            colorFilter = ColorFilter.tint(color),
+        )
+        if (grid.showBar) {
+            Spacer(GlanceModifier.height(3.dp))
+            if (running != null) {
+                LinearProgressIndicator(
+                    progress = (running.used.toMillis().toFloat() / running.session.length.toMillis()).coerceIn(0f, 1f),
+                    modifier = GlanceModifier.width(grid.iconSize + 4.dp).height(4.dp),
+                    color = color,
+                    backgroundColor = GlanceTheme.colors.surfaceVariant,
+                )
+            } else {
+                Spacer(GlanceModifier.height(4.dp))
+            }
+        }
+        if (grid.showText) {
+            Text(
+                sessionTileText(session.offer, session.defaultLength, running),
+                style =
+                    TextStyle(
+                        color = color,
+                        fontSize = if (grid.largeText) 13.sp else 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    ),
+            )
+        }
+    }
+}
+
+private const val DISABLED_ON_LIGHT = 0x611D1B20
+private const val DISABLED_ON_DARK = 0x61E6E0E9
 
 /** The same colours as on "My limits": the theme's colour, orange, dark orange, the theme's error colour. */
 @Composable

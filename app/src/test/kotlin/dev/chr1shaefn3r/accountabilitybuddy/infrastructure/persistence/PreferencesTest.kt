@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
@@ -73,5 +74,29 @@ class PreferencesTest {
         Preferences(context).pendingReports = pending
 
         assertEquals(pending, Preferences(context).pendingReports)
+    }
+
+    @Test
+    fun `the default session length is 15 minutes until it is changed`() {
+        assertEquals(Duration.ofMinutes(15), Preferences(context).defaultSessionLength.value)
+    }
+
+    @Test
+    fun `a changed default session length is remembered, also after the app was closed`() {
+        val preferences = Preferences(context)
+
+        preferences.changeDefaultSessionLength(Duration.ofMinutes(25))
+
+        assertEquals(Duration.ofMinutes(25), preferences.defaultSessionLength.value)
+        assertEquals(Duration.ofMinutes(25), Preferences(context).defaultSessionLength.value)
+    }
+
+    @Test
+    fun `a default session length must be a length a session can have`() {
+        val preferences = Preferences(context)
+
+        assertFailsWith<IllegalArgumentException> { preferences.changeDefaultSessionLength(Duration.ZERO) }
+        assertFailsWith<IllegalArgumentException> { preferences.changeDefaultSessionLength(Duration.ofHours(25)) }
+        assertEquals(Duration.ofMinutes(15), preferences.defaultSessionLength.value)
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -26,9 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -56,13 +52,11 @@ import dev.chr1shaefn3r.accountabilitybuddy.R
 import dev.chr1shaefn3r.accountabilitybuddy.buddies.domain.Pairing
 import dev.chr1shaefn3r.accountabilitybuddy.buddies.domain.PairingState
 import dev.chr1shaefn3r.accountabilitybuddy.buddies.domain.PartnerRole
-import dev.chr1shaefn3r.accountabilitybuddy.infrastructure.notifications.Notifications
 import dev.chr1shaefn3r.accountabilitybuddy.limits.application.LimitStatus
 import dev.chr1shaefn3r.accountabilitybuddy.limits.application.SessionOffer
 import dev.chr1shaefn3r.accountabilitybuddy.limits.application.SessionStatus
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.Limit
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.LimitId
-import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.Session
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.TrackingProblem
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageLevel
 import kotlinx.coroutines.delay
@@ -107,6 +101,7 @@ fun MyLimitsScreen(
     val scope = rememberCoroutineScope()
     val sessions by app.limits.sessionStatuses.collectAsStateWithLifecycle()
     val sessionOffer by app.limits.sessionOffer.collectAsStateWithLifecycle()
+    val defaultSessionLength by app.preferences.defaultSessionLength.collectAsStateWithLifecycle()
     var startingSession by rememberSaveable { mutableStateOf(false) }
 
     // Before the first limit, the sender role needs usage access and, ideally, no battery restrictions.
@@ -200,6 +195,7 @@ fun MyLimitsScreen(
 
     if (startingSession) {
         StartSessionDialog(
+            defaultLength = defaultSessionLength,
             onStart = { length ->
                 startingSession = false
                 scope.launch {
@@ -360,19 +356,15 @@ private fun LevelLabel(level: UsageLevel) {
     Text(level.asText(), style = MaterialTheme.typography.labelLarge, color = levelColor(level))
 }
 
-/** Asks how many minutes the session should last, with the usual lengths one tap away. */
+/** Asks how many minutes the session should last: the default length to begin with, the usual lengths one tap away. */
 @Composable
 private fun StartSessionDialog(
+    defaultLength: Duration,
     onStart: (Duration) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var minutes by rememberSaveable { mutableStateOf("") }
-    val length =
-        minutes
-            .toLongOrNull()
-            ?.let(
-                Duration::ofMinutes,
-            )?.takeIf { it in Session.MIN_LENGTH..Session.MAX_LENGTH }
+    var minutes by rememberSaveable { mutableStateOf(defaultLength.toMinutes().toString()) }
+    val length = sessionLengthOf(minutes)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Start a session") },
@@ -383,19 +375,7 @@ private fun StartSessionDialog(
                         "When its minutes are used up, that counts as a limit reached.",
                 )
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = minutes,
-                    onValueChange = { typed -> minutes = typed.filter(Char::isDigit).take(MAX_MINUTE_DIGITS) },
-                    label = { Text("Minutes") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Notifications.SESSION_PRESETS_MINUTES.forEach {
-                        SuggestionChip(onClick = { minutes = it.toString() }, label = { Text("$it min") })
-                    }
-                }
+                SessionLengthInput(minutes, onMinutesChange = { minutes = it })
             }
         },
         confirmButton = {
@@ -404,5 +384,3 @@ private fun StartSessionDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
-
-private const val MAX_MINUTE_DIGITS = 4

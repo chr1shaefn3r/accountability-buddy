@@ -8,8 +8,11 @@ import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.AnnouncedWarnings
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.Day
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.LimitsMemory
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.PendingReport
+import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.Session
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.TrackingProblem
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageLevel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -104,6 +107,22 @@ class Preferences(
         val dueAt: Long,
     )
 
+    private val defaultLength =
+        MutableStateFlow(
+            Duration
+                .ofMinutes(store.getLong(DEFAULT_SESSION_MINUTES, DEFAULT_SESSION.toMinutes()))
+                .takeIf { it in Session.MIN_LENGTH..Session.MAX_LENGTH } ?: DEFAULT_SESSION,
+        )
+
+    /** The length a session gets when it is started with one tap, from the widget. */
+    val defaultSessionLength: StateFlow<Duration> = defaultLength
+
+    fun changeDefaultSessionLength(length: Duration) {
+        require(length in Session.MIN_LENGTH..Session.MAX_LENGTH) { "A session lasts between 1 minute and 24 hours" }
+        store.edit { putLong(DEFAULT_SESSION_MINUTES, length.toMinutes()) }
+        defaultLength.value = length
+    }
+
     /** True once the user has been through the introduction and chosen a display name. */
     val isOnboarded: Boolean get() = displayName.isNotBlank()
 
@@ -116,6 +135,8 @@ class Preferences(
         const val WARNINGS = "announcedWarnings"
         const val SEPARATOR = "="
         const val PENDING_REPORTS = "pendingReports"
+        const val DEFAULT_SESSION_MINUTES = "defaultSessionMinutes"
+        val DEFAULT_SESSION: Duration = Duration.ofMinutes(15)
         val REPORTS_FORMAT = ListSerializer(ReportRow.serializer())
     }
 }

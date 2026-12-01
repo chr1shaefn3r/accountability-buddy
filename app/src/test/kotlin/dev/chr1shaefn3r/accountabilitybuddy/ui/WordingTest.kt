@@ -2,7 +2,11 @@ package dev.chr1shaefn3r.accountabilitybuddy.ui
 
 import dev.chr1shaefn3r.accountabilitybuddy.buddies.domain.BuddyMessage
 import dev.chr1shaefn3r.accountabilitybuddy.limits.application.AppQuota
+import dev.chr1shaefn3r.accountabilitybuddy.limits.application.SessionOffer
+import dev.chr1shaefn3r.accountabilitybuddy.limits.application.SessionStatus
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.AppId
+import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.Session
+import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.SessionId
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageLevel
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.UsageWarning
 import java.time.Duration
@@ -166,6 +170,54 @@ class WordingTest {
         assertEquals(
             "Instagram: no time left today",
             quotaDescription("Instagram", quota(UsageLevel.REACHED, Duration.ZERO)),
+        )
+    }
+
+    @Test
+    fun `the widget's session tile says what a tap does`() {
+        val quarter = Duration.ofMinutes(15)
+
+        assertEquals("15m", sessionTileText(SessionOffer.AVAILABLE, quarter, running = null))
+        assertEquals("Start a 15m session", sessionTileDescription(SessionOffer.AVAILABLE, quarter, running = null))
+        assertEquals(
+            "No session can be started: all your limits are reached",
+            sessionTileDescription(SessionOffer.ALL_LIMITS_REACHED, quarter, running = null),
+        )
+    }
+
+    @Test
+    fun `the widget's session tile shows a running session's time left`() {
+        val quarter = Duration.ofMinutes(15)
+
+        fun running(
+            usedMinutes: Long,
+            usedUp: Boolean = false,
+        ): SessionStatus {
+            val started = java.time.Instant.parse("2026-12-01T20:00:00Z")
+            val session = Session(SessionId("1"), quarter, started, usedUpAt = if (usedUp) started else null)
+            return SessionStatus(session, Duration.ofMinutes(usedMinutes))
+        }
+
+        assertEquals("8m", sessionTileText(SessionOffer.ALREADY_RUNNING, quarter, running(7)))
+        assertEquals("Session: 8m left", sessionTileDescription(SessionOffer.ALREADY_RUNNING, quarter, running(7)))
+        assertEquals("0m", sessionTileText(SessionOffer.ALREADY_RUNNING, quarter, running(20, usedUp = true)))
+        assertEquals(
+            "Session: no time left",
+            sessionTileDescription(SessionOffer.ALREADY_RUNNING, quarter, running(20, usedUp = true)),
+        )
+    }
+
+    @Test
+    fun `starting a session from the widget is confirmed, or it is said why not`() {
+        assertEquals("Session of 15m started", sessionStartedText(Duration.ofMinutes(15)))
+        assertEquals(
+            "All your limits are reached, so no session can be started today.",
+            sessionNotStartedText(SessionOffer.ALL_LIMITS_REACHED),
+        )
+        assertEquals("A session is already running.", sessionNotStartedText(SessionOffer.ALREADY_RUNNING))
+        assertEquals(
+            "Set a limit first: a session counts the apps of your limits.",
+            sessionNotStartedText(SessionOffer.NO_LIMITS),
         )
     }
 }

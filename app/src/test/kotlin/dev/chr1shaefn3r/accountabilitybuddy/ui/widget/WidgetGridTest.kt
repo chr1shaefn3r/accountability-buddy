@@ -101,4 +101,66 @@ class WidgetGridTest {
     fun `without apps there is nothing to lay out`() {
         assertEquals(0, WidgetGrid.plan(apps = 0, size = twoByOne).shown)
     }
+
+    // ---- Session tile ---------------------------------------------------------------
+
+    @Test
+    fun `a 2x2 widget with three apps uses its fourth cell to offer a session`() {
+        val grid = WidgetGrid.plan(apps = 3, size = twoByTwo, offerSession = true)
+
+        assertTrue(grid.sessionTile)
+        assertEquals(3, grid.shown)
+        assertEquals(2, grid.rows)
+        assertEquals(2, grid.columns)
+        assertEquals(WidgetGrid.plan(apps = 3, size = twoByTwo).iconSize, grid.iconSize)
+    }
+
+    @Test
+    fun `a 2x1 widget with three apps has no room to offer a session`() {
+        val grid = WidgetGrid.plan(apps = 3, size = twoByOne, offerSession = true)
+
+        assertEquals(false, grid.sessionTile)
+        assertEquals(WidgetGrid.plan(apps = 3, size = twoByOne), grid)
+    }
+
+    @Test
+    fun `a wide widget offers a session when it costs the apps nothing`() {
+        val grid = WidgetGrid.plan(apps = 3, size = fourByOne, offerSession = true)
+
+        assertTrue(grid.sessionTile)
+        assertEquals(1, grid.rows)
+        assertEquals(4, grid.columns)
+        assertEquals(WidgetGrid.plan(apps = 3, size = fourByOne).iconSize, grid.iconSize)
+    }
+
+    @Test
+    fun `a full 2x2 widget offers no session`() {
+        assertEquals(false, WidgetGrid.plan(apps = 4, size = twoByTwo, offerSession = true).sessionTile)
+    }
+
+    @Test
+    fun `the session tile never takes the minutes away from the apps`() {
+        val cases =
+            (1..8).flatMap { apps ->
+                listOf(72, 130, 200, 280).flatMap { width ->
+                    listOf(70, 150, 220).map { height ->
+                        apps to
+                            DpSize(width.dp, height.dp)
+                    }
+                }
+            }
+        for ((apps, size) in cases) {
+            val without = WidgetGrid.plan(apps, size)
+            val with = WidgetGrid.plan(apps, size, offerSession = true)
+            assertEquals(without.shown, with.shown, "$apps apps in $size")
+            assertTrue(with.iconSize >= without.iconSize, "$apps apps in $size")
+            assertTrue(!without.showText || with.showText, "$apps apps in $size")
+            assertTrue(!with.sessionTile || with.rows * with.columns >= with.shown + 1, "$apps apps in $size")
+        }
+    }
+
+    @Test
+    fun `no session is offered unless asked for`() {
+        assertEquals(false, WidgetGrid.plan(apps = 3, size = twoByTwo).sessionTile)
+    }
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -260,6 +261,7 @@ class AppUiTest {
 
         click("Start session")
         waitForText("Start a session")
+        compose.onNodeWithText("Minutes").performTextClearance()
         compose.onNodeWithText("Start").assertIsNotEnabled()
         compose.onNodeWithText("Minutes").performTextInput("15")
         click("Start")
@@ -271,6 +273,40 @@ class AppUiTest {
         waitForText("Start session")
         compose.onNodeWithContentDescription("Delete session").performClick()
         waitFor("the session to disappear") { noText("Session (ended)") }
+    }
+
+    @Test
+    fun `the start dialog suggests the default session length`() {
+        onboard()
+        grantUsageAccess()
+        app.preferences.changeDefaultSessionLength(Duration.ofMinutes(25))
+        inApp { app.limits.save(videoLimit) }
+        launch()
+        waitForText("Video")
+
+        click("Start session")
+        waitForText("Start a session")
+        click("Start")
+
+        waitForText("0m of 25m")
+    }
+
+    @Test
+    fun `the default session length is changed in the settings`() {
+        onboard()
+        launch()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        waitForText("Default session length")
+        waitForText("15m · started with one tap from the widget")
+
+        click("Default session length")
+        compose.onNodeWithText("Minutes").performTextClearance()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithText("Minutes").performTextInput("40")
+        click("Save")
+
+        waitForText("40m · started with one tap from the widget")
+        assertEquals(Duration.ofMinutes(40), app.preferences.defaultSessionLength.value)
     }
 
     @Test

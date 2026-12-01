@@ -131,8 +131,12 @@ endless scrolling. It is a one-off time budget on top of the daily limits.
 
 - A session is started with its **length in whole minutes** (1 minute to 24 hours,
   entered as minutes, never as hours and minutes).
-- It can be started on "My limits" and from the permanent "Watching your limits"
-  notification, which offers one button per usual length: 5, 15 and 30 minutes.
+- It can be started on "My limits", from the permanent "Watching your limits"
+  notification, which offers one button per usual length (5, 15 and 30 minutes), and
+  with one tap from the home screen widget (3.8).
+- The sender sets a **default session length** in the settings: 15 minutes to begin
+  with, 1 minute to 24 hours. A session started from the widget has this length, and
+  the start dialog on "My limits" suggests it (it can be changed there before starting).
 - There is **one session at a time**. While one is running, no other can be started.
 - A session needs at least one limit, because the apps of the limits are what it counts.
 - A session **cannot be started while all limits are reached**: then there is no time
@@ -246,7 +250,20 @@ left, there is a home screen widget, "Time left".
 - The widget is redrawn whenever what it shows changes (a level or the minutes left of
   an app). While the phone is in use that happens within seconds. While it is not in
   use, nothing changes; Android also redraws it every 30 minutes.
-- Sessions (3.6) are not shown on the widget.
+- **Session tile.** When the widget has a cell the apps do not need, it uses that cell
+  for sessions (3.6). For example a 2x2 widget with three apps has a free fourth cell; a
+  2x1 widget with three apps has none. The tile never costs the apps anything: they
+  keep the size of their icons and their minutes, otherwise there is no tile.
+  - While a session can be started, the tile shows a start symbol and, instead of a
+    quota, the **default session length** ("15m"). Tapping it starts a session of that
+    length at once; a short message confirms it ("Session of 15m started").
+  - While a session is running, the tile shows it like an app: a bar and the time it
+    has left ("8m"), in the colour of its level. Tapping it opens Accountability-Buddy,
+    where the session can be stopped.
+  - While all limits are reached, the tile is shown switched off. Tapping it starts
+    nothing, and a short message says why: "All your limits are reached, so no session
+    can be started today."
+  - A screen reader says what a tap does: "Start a 15m session", "Session: 8m left".
 
 ## 4. Buddy features
 
@@ -509,11 +526,13 @@ full-screen page with a back arrow. Navigation is never more than two levels dee
   yesterday" or "All quiet for 5 days"). "Support someone" opens the scanner.
 - **Sender detail**: the two notification switches (4.1), the history as a list
   grouped by day, rename, stop supporting.
-- **Settings**: display name, permission status with a "Fix" button for anything
-  missing, about.
+- **Settings**: display name, default session length (3.6, a dialog with a minutes
+  field and the usual lengths as chips), permission status with a "Fix" button for
+  anything missing, about.
 - **Home screen widget** "Time left" (3.8): the limited apps, each with its icon, a
-  bar and the time left, in the colours of the levels. Built with Jetpack Glance,
-  which follows the system's widget style and dynamic colours.
+  bar and the time left, in the colours of the levels, and a session tile where there
+  is room. Built with Jetpack Glance, which follows the system's widget style and
+  dynamic colours.
 
 ### 9.4 Principles
 
@@ -696,3 +715,5 @@ None at the moment.
 | When buddies hear of a reached limit | A waiting time of 20% of the limit's length later, with "still going" or the total. Always, also if the sender stopped at once. Same for sessions. |
 | Trying the app with one phone | A test buddy on the sender's own phone shows what a buddy would be told, as notifications starting with "Buddy:". |
 | Home screen widget | 2x1, the apps of the limits with time left and level; an app is opened from it only while it has time left. |
+| Default session length | 15 minutes, changeable in the settings. Used by the widget's session tile and suggested in the start dialog. |
+| Session tile on the widget | Only in a cell the apps do not need. Starts a session of the default length with one tap; shows a running session's time left; switched off while all limits are reached. |

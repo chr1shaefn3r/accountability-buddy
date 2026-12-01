@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.os.Looper
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import dev.chr1shaefn3r.accountabilitybuddy.TestApp
@@ -20,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowUsageStatsManager
 import java.time.Duration
 import java.util.concurrent.TimeUnit
@@ -123,6 +125,41 @@ class SessionNotificationsTest {
                 .session
         assertEquals(Duration.ofMinutes(15), started.length)
         assertEquals(true, started.isRunning)
+    }
+
+    @Test
+    fun `the widget starts a session of the default length and says so`() {
+        app.preferences.changeDefaultSessionLength(Duration.ofMinutes(25))
+
+        SessionReceiver().onReceive(app, SessionReceiver.startDefaultIntent(app))
+
+        waitFor("the session to start") {
+            app.limits.sessionStatuses.value
+                .isNotEmpty()
+        }
+        assertEquals(
+            Duration.ofMinutes(25),
+            app.limits.sessionStatuses.value
+                .single()
+                .session.length,
+        )
+        waitFor("the confirmation") {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowToast.getTextOfLatestToast() == "Session of 25m started"
+        }
+    }
+
+    @Test
+    fun `the widget says why no session was started`() {
+        runBlocking { app.limits.startSession(Duration.ofMinutes(15)) }
+
+        SessionReceiver().onReceive(app, SessionReceiver.startDefaultIntent(app))
+
+        waitFor("the explanation") {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowToast.getTextOfLatestToast() == "A session is already running."
+        }
+        assertEquals(1, app.limits.sessionStatuses.value.size)
     }
 
     @Test

@@ -7,7 +7,8 @@ import kotlin.math.ceil
 
 /**
  * How the apps are arranged on the widget: in [rows] of [columns], each cell
- * [cellWidth] by [cellHeight], with an icon of [iconSize].
+ * [cellWidth] by [cellHeight], with an icon of [iconSize]. With [sessionTile], the cell
+ * after the [shown] apps offers to start a session.
  */
 data class WidgetGrid(
     val shown: Int,
@@ -18,6 +19,7 @@ data class WidgetGrid(
     val iconSize: Dp,
     val showBar: Boolean,
     val showText: Boolean,
+    val sessionTile: Boolean = false,
 ) {
     /** Larger icons get larger text. */
     val largeText: Boolean get() = iconSize >= LARGE_TEXT_FROM
@@ -40,6 +42,22 @@ data class WidgetGrid(
          * apps are shown, then that their minutes are, then that the icons are large.
          */
         fun plan(
+            apps: Int,
+            size: DpSize,
+            offerSession: Boolean = false,
+        ): WidgetGrid {
+            val forApps = planCells(apps, size)
+            if (!offerSession || forApps.shown < apps) return forApps
+            // The session tile only takes room the apps do not need: they keep their size and minutes.
+            val withTile = planCells(apps + 1, size)
+            val costsNothing =
+                withTile.shown == apps + 1 &&
+                    withTile.iconSize >= forApps.iconSize &&
+                    (withTile.showText || !forApps.showText)
+            return if (costsNothing) withTile.copy(shown = apps, sessionTile = true) else forApps
+        }
+
+        private fun planCells(
             apps: Int,
             size: DpSize,
         ): WidgetGrid {

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
+import android.widget.Toast
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -27,6 +28,8 @@ import dev.chr1shaefn3r.accountabilitybuddy.infrastructure.notifications.Notific
 import dev.chr1shaefn3r.accountabilitybuddy.limits.application.SessionOffer
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.Session
 import dev.chr1shaefn3r.accountabilitybuddy.limits.domain.SessionId
+import dev.chr1shaefn3r.accountabilitybuddy.ui.sessionNotStartedText
+import dev.chr1shaefn3r.accountabilitybuddy.ui.sessionStartedText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -162,7 +166,11 @@ class TrackingService : Service() {
     }
 }
 
-/** Starts and stops sessions from the buttons on the notifications. */
+/**
+ * Starts and stops sessions from the buttons on the notifications, and starts one of the
+ * default length from the widget. A start without a length comes from the widget: it is
+ * confirmed with a short message, or the message says why no session was started.
+ */
 class SessionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
@@ -172,10 +180,36 @@ class SessionReceiver : BroadcastReceiver() {
         val minutes = intent.getLongExtra(MINUTES, 0)
         val sessionId = intent.getStringExtra(SESSION_ID)
         when {
+            intent.action == START && minutes == 0L -> startFromWidget(app, app.preferences.defaultSessionLength.value)
             intent.action == START && Duration.ofMinutes(minutes) in Session.MIN_LENGTH..Session.MAX_LENGTH ->
                 app.background.launch { app.limits.startSession(Duration.ofMinutes(minutes)) }
             intent.action == STOP && sessionId != null ->
                 app.background.launch { app.limits.stopSession(SessionId(sessionId)) }
+        }
+    }
+
+    private fun startFromWidget(
+        app: AccountabilityBuddyApp,
+        length: Duration,
+    ) {
+        // Keeps the receiver alive until the session is started. Absent when called outside the system.
+        val pending: PendingResult? = goAsync()
+        app.background.launch {
+            try {
+                val started = app.limits.startSession(length)
+                if (started) app.wakeUp()
+                val message =
+                    if (started) {
+                        sessionStartedText(
+                            length,
+                        )
+                    } else {
+                        sessionNotStartedText(app.limits.sessionOffer.value)
+                    }
+                withContext(Dispatchers.Main) { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
+            } finally {
+                pending?.finish()
+            }
         }
     }
 
@@ -197,6 +231,9 @@ class SessionReceiver : BroadcastReceiver() {
                 ).setAction(START).putExtra(MINUTES, minutes.toLong())
             return PendingIntent.getBroadcast(context, minutes, intent, FLAGS)
         }
+
+        /** Starts a session of the default length; for the widget. */
+        fun startDefaultIntent(context: Context): Intent = Intent(context, SessionReceiver::class.java).setAction(START)
 
         fun stopIntent(
             context: Context,
